@@ -13,3 +13,12 @@ Das Paket **Unity UI (uGUI)** ist unter `Packages/manifest.json` als `com.unity.
 
 ## Unterricht
 Das vorhandene Spawning, der Score und der Sieg bei zehn Treffern sind **Ausgangscode**. Schüler:innen erweitern diese Mechaniken anhand der GitHub-Issues. Der Erstimport ist eine Ausgangsversion; keine Aufgaben sind vorweg implementiert.
+
+
+Dokumentation der Ausgangsversion:
+
+Das GameManager Skript startet das Spiel und erstellt jede Sekunde ein neues Target an einer zufälligen Position. Das Target Skript stellt eine Verbindung mit dem GameManager her damit es mit ihm kommunizieren kann.
+
+Durch InvokeRepeating wird wiederholt die Spawn Methode aufgerufen, die ein Target auf einer beliebigen Position erscheinen lässt. Klickt der Player jetzt mit der Maus auf das Objekt wird die OnMouseDown Methode ausgeführt, die die IncrementScore Methode im GameManager aufruft und das angeklickte GameObjekt zerstört. Durch die IncrementScore Methode wird der Score um eins erhöht und als String dargestellt. Beim Mausklick wird ebenfalls ein shooting sound abgespielt, was in der Update Methode festgelegt ist.  
+
+Erreicht der Score nun einen Wert von über 10, wird im if(score>=10) Statement festgelegt, dass "win" zutreffen sollte und damit auch die dazugehörige Grafik eingespielt werden soll. In Update wird diese Information genutzt um im if(win) Statement das kontinuierliche Spawnen von Targets zu deaktivieren.
