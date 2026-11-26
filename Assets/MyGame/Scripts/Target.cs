@@ -1,20 +1,26 @@
-using UnityEngine;
 
-public class Target : MonoBehaviour
+using UnityEngine;
+using UnityEngine.EventSystems;
+
+public class Target : MonoBehaviour, IPointerClickHandler
 {
     public GameManager gameManager;
+    public int points;
 
     private void Start()
     {
-        //create a reference to the GameManager script
+        // Create a reference to the GameManager script.
         gameManager = GameObject.Find("GameManager").GetComponent<GameManager>();
+
         Destroy(gameObject, 2f);
     }
 
-    private void OnMouseDown()
+    public void OnPointerClick(PointerEventData eventData)
     {
-        //call the IncrementScore() method from the GameManager Script
-        gameManager.IncrementScore();
+        // Call IncrementScore() and pass the target's point value.
+        gameManager.IncrementScore(points);
+
         Destroy(gameObject);
     }
 }
+

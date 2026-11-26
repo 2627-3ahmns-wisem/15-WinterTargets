@@ -1,54 +1,58 @@
+
 using UnityEngine;
 using UnityEngine.UI;
 
 public class GameManager : MonoBehaviour
 {
-    public GameObject target;
+    public GameObject[] targets;
     public GameObject parentOfTargets;
     public GameObject winSprite;
     public Text scoreText;
-    
+
     private int score = 0;
     private bool win = false;
 
     private void Start()
     {
-        InvokeRepeating("Spawn",1f,1f);
+        InvokeRepeating("Spawn", 1f, 1f);
     }
 
     private void Update()
     {
-        //if the player hits 10 times, the player has won and the Spawn method will not called further. 
-        if(win)
+        // If the player hits 10 points, the player has won and spawning stops.
+        if (win)
         {
             CancelInvoke("Spawn");
         }
 
-        //every shoot (clicking left mouse button) produce a shooting sound.
+        // Every shoot (clicking left mouse button) produces a shooting sound.
         if (Input.GetMouseButtonDown(0))
         {
             gameObject.GetComponent<AudioSource>().Play();
         }
     }
 
-    //Spawn a target at a random position within a specified x and y range.
-    //Instantiate (make a concrete GameObject, i.e., a clone from the given prefeb target) the target as a child
-    //of the GameObject ParentTargets. In this case transform.localPosition instead of transform.position is important!!
+    // Spawn a random target at a random position.
     private void Spawn()
     {
+        Debug.Log("Spawn wird ausgeführt!");
         float randomX = Random.Range(-365f, 365f);
-        float randomY = Random.Range(-202f,202f);
+        float randomY = Random.Range(-202f, 202f);
 
         Vector2 random2DPosition = new Vector2(randomX, randomY);
 
-        GameObject newTarget = Instantiate(target, parentOfTargets.transform);
+        GameObject randomTarget = targets[Random.Range(0, targets.Length)];
+
+        GameObject newTarget = Instantiate(randomTarget, parentOfTargets.transform);
         newTarget.transform.localPosition = random2DPosition;
+        Debug.Log("Erzeugtes Target: " + newTarget.name);
+Debug.Log("Position: " + newTarget.transform.position);
     }
 
-    //is called in the class Target
-    public void IncrementScore()
+    // Is called in the Target class and receives the target's point value.
+    public void IncrementScore(int points)
     {
-        score++;
+        score += points;
         print(score);
 
         scoreText.text = score.ToString();
