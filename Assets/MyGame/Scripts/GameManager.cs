@@ -33,21 +33,36 @@ public class GameManager : MonoBehaviour
     }
 
     // Spawn a random target at a random position.
-    private void Spawn()
+   private void Spawn()
+{
+    // Random position
+    float randomX = Random.Range(-365f, 365f);
+    float randomY = Random.Range(-202f, 202f);
+
+    Vector2 random2DPosition = new Vector2(randomX, randomY);
+
+    // Random target type with different probabilities
+    int randomNumber = Random.Range(0, 100);
+
+    GameObject randomTarget;
+
+    if (randomNumber < 50)
     {
-        Debug.Log("Spawn wird ausgeführt!");
-        float randomX = Random.Range(-365f, 365f);
-        float randomY = Random.Range(-202f, 202f);
-
-        Vector2 random2DPosition = new Vector2(randomX, randomY);
-
-        GameObject randomTarget = targets[Random.Range(0, targets.Length)];
-
-        GameObject newTarget = Instantiate(randomTarget, parentOfTargets.transform);
-        newTarget.transform.localPosition = random2DPosition;
-        Debug.Log("Erzeugtes Target: " + newTarget.name);
-Debug.Log("Position: " + newTarget.transform.position);
+        randomTarget = targets[0]; // 50% Rentier
     }
+    else if (randomNumber < 80)
+    {
+        randomTarget = targets[1]; // 30% Weihnachtsfee
+    }
+    else
+    {
+        randomTarget = targets[2]; // 20% Geschenk
+    }
+
+    // Create target
+    GameObject newTarget = Instantiate(randomTarget, parentOfTargets.transform);
+    newTarget.transform.localPosition = random2DPosition;
+}
 
     // Is called in the Target class and receives the target's point value.
     public void IncrementScore(int points)
