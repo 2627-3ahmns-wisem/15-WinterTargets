@@ -137,3 +137,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Target
   gameManager: {fileID: 0}
   points: 20
+  speed: 100
