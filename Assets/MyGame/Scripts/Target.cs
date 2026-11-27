@@ -79,6 +79,12 @@ public class Target : MonoBehaviour, IPointerClickHandler
     // Klick funktioniert auch während der Bewegung, weil das UI-Element mitwandert
     public void OnPointerClick(PointerEventData eventData)
     {
+        // Nach Rundenende geben Ziele keine Punkte mehr
+        if (!gameManager.IsRunning)
+        {
+            return;
+        }
+
         gameManager.IncrementScore(points);
         Destroy(gameObject);
     }
