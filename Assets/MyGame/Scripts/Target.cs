@@ -85,7 +85,8 @@ public class Target : MonoBehaviour, IPointerClickHandler
             return;
         }
 
-        gameManager.IncrementScore(points);
+        // Treffer an den GameManager melden: Punkte + Sound + Trefferanimation
+        gameManager.TargetHit(transform.position, points);
         Destroy(gameObject);
     }
 }

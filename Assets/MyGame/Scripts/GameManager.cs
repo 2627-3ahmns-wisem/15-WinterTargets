@@ -13,8 +13,28 @@ public class GameManager : MonoBehaviour
     [Tooltip("Dauer einer Runde in Sekunden")]
     public float roundDuration = 60f;
 
-    [Tooltip("Ab dieser Punktzahl gilt die Runde am Ende als gewonnen (alte 10-Treffer-Regel)")]
-    public int pointsToWin = 10;
+    [Tooltip("Ab dieser Punktzahl hat man Weihnachten gerettet (ersetzt die alte 10-Treffer-Regel)")]
+    public int pointsToSaveChristmas = 20;
+
+    [Header("Ergebnis-Bilder (werden im WinImage angezeigt)")]
+    [Tooltip("Ab pointsToSaveChristmas Punkten")]
+    public Sprite savedChristmasSprite;
+
+    [Tooltip("0 bis unter pointsToSaveChristmas Punkte")]
+    public Sprite notEnoughPresentsSprite;
+
+    [Tooltip("Negativer Punktestand (zu viele Rentiere/Wichtel getroffen)")]
+    public Sprite reindeerSprite;
+
+    [Header("Treffer-Feedback (P05)")]
+    [Tooltip("AudioSource mit dem Treffer-Sound (z. B. laser_01). Play On Awake aus!")]
+    public AudioSource hitSound;
+
+    [Tooltip("Partikeleffekt als Vorlage (z. B. CFXR3 Hit Ice B). Wird bei jedem Treffer kopiert.")]
+    public GameObject hitEffect;
+
+    [Tooltip("Nach wie vielen Sekunden eine Effekt-Kopie spätestens entfernt wird")]
+    public float hitEffectLifetime = 3f;
 
     [Header("UI (wird automatisch erzeugt, wenn leer)")]
     public Text timerText;
@@ -30,6 +50,12 @@ public class GameManager : MonoBehaviour
 
     private void Start()
     {
+        // Die Vorlage selbst soll nicht sichtbar sein, nur ihre Kopien bei Treffern
+        if (hitEffect != null)
+        {
+            hitEffect.SetActive(false);
+        }
+
         CreateMissingUI();
         StartRound();
     }
@@ -94,14 +120,38 @@ public class GameManager : MonoBehaviour
         // Vorhandene Ziele entfernen (sie geben ohnehin keine Punkte mehr, siehe IncrementScore)
         RemoveAllTargets();
 
-        // Alte 10-Treffer-Regel: beendet die Runde NICHT mehr vorzeitig,
-        // sondern entscheidet am Ende, ob die Runde gewonnen ist.
-        bool won = score >= pointsToWin;
-        winSprite.SetActive(won);
+        // Die alte 10-Treffer-Regel beendet die Runde nicht mehr vorzeitig.
+        // Stattdessen entscheidet am Ende der Punktestand, welches Ergebnis-Bild kommt.
+        ShowResultImage(GetResultSprite());
 
-        resultText.text = (won ? "Gewonnen!" : "Zeit abgelaufen!") + "\nPunkte: " + score;
+        resultText.text = "Punkte: " + score;
         resultText.gameObject.SetActive(true);
         restartButton.gameObject.SetActive(true);
+    }
+
+    // Wählt das passende Ergebnis-Bild zum Punktestand.
+    private Sprite GetResultSprite()
+    {
+        if (score >= pointsToSaveChristmas)
+        {
+            return savedChristmasSprite;      // z. B. 20 oder mehr
+        }
+        else if (score >= 0)
+        {
+            return notEnoughPresentsSprite;   // 0 bis 19
+        }
+        else
+        {
+            return reindeerSprite;            // negativ
+        }
+    }
+
+    private void ShowResultImage(Sprite sprite)
+    {
+        Image image = winSprite.GetComponent<Image>();
+        image.sprite = sprite;
+        image.preserveAspect = true;
+        winSprite.SetActive(sprite != null);
     }
 
     // Spawn a random target at a random position.
@@ -139,6 +189,51 @@ public class GameManager : MonoBehaviour
         // Create target
         GameObject newTarget = Instantiate(randomTarget, parentOfTargets.transform);
         newTarget.transform.localPosition = random2DPosition;
+    }
+
+    // Wird von Target aufgerufen, wenn ein Ziel angeklickt wurde (Treffer-Ereignis).
+    // Hier hängen Punkte, Treffer-Sound und Treffer-Animation zusammen.
+    public void TargetHit(Vector3 targetPosition, int points)
+    {
+        // Nach Rundenende: kein Punkt, kein Sound, kein Effekt
+        if (!isRunning)
+        {
+            return;
+        }
+
+        IncrementScore(points);
+        PlayHitSound();
+        PlayHitEffect(targetPosition);
+    }
+
+    private void PlayHitSound()
+    {
+        if (hitSound == null)
+        {
+            return;
+        }
+
+        // Neu starten, damit auch schnelle Treffer hintereinander hörbar sind
+        hitSound.Stop();
+        hitSound.Play();
+    }
+
+    private void PlayHitEffect(Vector3 targetPosition)
+    {
+        if (hitEffect == null)
+        {
+            return;
+        }
+
+        // Gleiche x/y-Position wie das Ziel, aber z der Vorlage:
+        // so liegt der Effekt vor dem Canvas und ist sichtbar (orthografische Kamera).
+        Vector3 position = new Vector3(targetPosition.x, targetPosition.y, hitEffect.transform.position.z);
+
+        GameObject effect = Instantiate(hitEffect, position, hitEffect.transform.rotation);
+        effect.SetActive(true);
+
+        // Sicherheitshalber aufräumen, falls der Effekt sich nicht selbst entfernt
+        Destroy(effect, hitEffectLifetime);
     }
 
     // Is called in the Target class and receives the target's point value.
@@ -183,9 +278,9 @@ public class GameManager : MonoBehaviour
 
         if (resultText == null)
         {
-            resultText = CreateText("ResultText", canvas, font, 60,
-                new Vector2(0.5f, 0.5f), new Vector2(0f, 40f), new Vector2(0.5f, 0.5f), TextAnchor.MiddleCenter);
-            resultText.GetComponent<RectTransform>().sizeDelta = new Vector2(600f, 200f);
+            resultText = CreateText("ResultText", canvas, font, 48,
+                new Vector2(0.5f, 0.5f), new Vector2(0f, -75f), new Vector2(0.5f, 0.5f), TextAnchor.MiddleCenter);
+            resultText.GetComponent<RectTransform>().sizeDelta = new Vector2(600f, 80f);
             resultText.raycastTarget = false;
         }
 
@@ -196,7 +291,7 @@ public class GameManager : MonoBehaviour
             buttonObject.transform.SetParent(canvas, false);
 
             RectTransform rect = buttonObject.GetComponent<RectTransform>();
-            rect.anchoredPosition = new Vector2(0f, -110f);
+            rect.anchoredPosition = new Vector2(0f, -150f);
             rect.sizeDelta = new Vector2(240f, 60f);
 
             Text label = buttonObject.GetComponentInChildren<Text>();
