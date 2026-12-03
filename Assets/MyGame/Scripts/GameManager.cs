@@ -62,12 +62,7 @@ public class GameManager : MonoBehaviour
 
     private void Update()
     {
-        // Every shoot (clicking left mouse button) produces a shooting sound.
-        if (Input.GetMouseButtonDown(0))
-        {
-            gameObject.GetComponent<AudioSource>().Play();
-        }
-
+        
         if (isRunning)
         {
             // Countdown: Time.deltaTime = vergangene Sekunden seit dem letzten Frame
