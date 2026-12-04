@@ -36,13 +36,42 @@ public class GameManager : MonoBehaviour
     [Tooltip("Nach wie vielen Sekunden eine Effekt-Kopie spätestens entfernt wird")]
     public float hitEffectLifetime = 3f;
 
+    [Header("Power-up (P07)")]
+    [Tooltip("Prefab des Power-up-Ziels. Leer = wird aus Resources/PowerUp geladen")]
+    public GameObject powerUpPrefab;
+
+    [Tooltip("Wie lange die Wirkung dauert (Sekunden)")]
+    public float powerUpDuration = 5f;
+
+    [Tooltip("So viel schneller bewegen sich die Ziele während der Wirkung")]
+    public float powerUpSpeedMultiplier = 1.5f;
+
+    [Tooltip("Mit diesem Faktor werden die Punkte während der Wirkung multipliziert (auch Minuspunkte)")]
+    public int powerUpPointsMultiplier = 2;
+
+    [Tooltip("Farbe der Vignette am Bildschirmrand während der Wirkung")]
+    public Color vignetteColor = new Color(0.55f, 0.85f, 1f, 0.85f);
+
     [Header("UI (wird automatisch erzeugt, wenn leer)")]
     public Text timerText;
     public Text resultText;
     public Button restartButton;
+    public Image vignetteImage;
 
     private int score = 0;
     private float timeLeft;
+
+    // Zeitlogik des Power-ups liegt in einer eigenen, testbaren Klasse
+    private readonly PowerUpTimer powerUpTimer = new PowerUpTimer();
+
+    public bool PowerUpActive { get { return powerUpTimer.IsActive; } }
+    public float PowerUpRemaining { get { return powerUpTimer.RemainingTime; } }
+
+    // Wird von Target in Update() verwendet: 1 = normal, sonst powerUpSpeedMultiplier
+    public float SpeedMultiplier { get { return PowerUpActive ? powerUpSpeedMultiplier : 1f; } }
+
+    // Wird in TargetHit verwendet: 1 = normal, sonst powerUpPointsMultiplier
+    public int PointsMultiplier { get { return PowerUpActive ? powerUpPointsMultiplier : 1; } }
 
     // Spielzustand: läuft die Runde gerade?
     private bool isRunning = false;
@@ -54,6 +83,11 @@ public class GameManager : MonoBehaviour
         if (hitEffect != null)
         {
             hitEffect.SetActive(false);
+        }
+
+        if (powerUpPrefab == null)
+        {
+            powerUpPrefab = Resources.Load<GameObject>("PowerUp");
         }
 
         CreateMissingUI();
@@ -75,6 +109,10 @@ public class GameManager : MonoBehaviour
             }
 
             UpdateTimerText();
+
+            // Power-up-Restzeit ablaufen lassen; danach ist SpeedMultiplier wieder 1
+            powerUpTimer.Tick(Time.deltaTime);
+            UpdatePowerUpVisuals();
         }
         else if (Input.GetKeyDown(KeyCode.R))
         {
@@ -94,6 +132,10 @@ public class GameManager : MonoBehaviour
         timeLeft = roundDuration;
         UpdateTimerText();
 
+        // Power-up aus der letzten Runde nicht mitnehmen
+        powerUpTimer.Reset();
+        UpdatePowerUpVisuals();
+
         winSprite.SetActive(false);
         resultText.gameObject.SetActive(false);
         restartButton.gameObject.SetActive(false);
@@ -108,6 +150,10 @@ public class GameManager : MonoBehaviour
     private void EndRound()
     {
         isRunning = false;
+
+        // Power-up endet mit der Runde
+        powerUpTimer.Reset();
+        UpdatePowerUpVisuals();
 
         // Keine neuen Ziele mehr
         CancelInvoke("Spawn");
@@ -176,9 +222,13 @@ public class GameManager : MonoBehaviour
         {
             randomTarget = targets[1]; // 30% Weihnachtsfee
         }
+        else if (randomNumber < 95 || powerUpPrefab == null)
+        {
+            randomTarget = targets[2]; // 15% Geschenk
+        }
         else
         {
-            randomTarget = targets[2]; // 20% Geschenk
+            randomTarget = powerUpPrefab; // 5% Power-up (selten)
         }
 
         // Create target
@@ -196,9 +246,42 @@ public class GameManager : MonoBehaviour
             return;
         }
 
-        IncrementScore(points);
+        // Während des Power-ups zählt jeder Treffer doppelt
+        IncrementScore(points * PointsMultiplier);
         PlayHitSound();
         PlayHitEffect(targetPosition);
+    }
+
+    // Wird von Target aufgerufen, wenn das Power-up angeklickt wurde.
+    public void PowerUpHit(Vector3 targetPosition)
+    {
+        if (!isRunning)
+        {
+            return;
+        }
+
+        ActivatePowerUp();
+        PlayHitSound();
+        PlayHitEffect(targetPosition);
+    }
+
+    // Startet die Wirkung (oder setzt sie auf die volle Dauer zurück).
+    public void ActivatePowerUp()
+    {
+        powerUpTimer.Activate(powerUpDuration);
+        UpdatePowerUpVisuals();
+    }
+
+    // Vignette nur zeigen, solange das Power-up aktiv ist
+    private void UpdatePowerUpVisuals()
+    {
+        bool active = PowerUpActive;
+
+        if (vignetteImage != null)
+        {
+            vignetteImage.gameObject.SetActive(active);
+        }
+
     }
 
     private void PlayHitSound()
@@ -297,11 +380,64 @@ public class GameManager : MonoBehaviour
             restartButton = buttonObject.GetComponent<Button>();
         }
 
+        if (vignetteImage == null)
+        {
+            vignetteImage = CreateVignette(canvas);
+
+            // Über den Zielen, aber unter Punkte/Timer/Ergebnis
+            if (parentOfTargets.transform.parent == canvas)
+            {
+                vignetteImage.transform.SetSiblingIndex(parentOfTargets.transform.GetSiblingIndex() + 1);
+            }
+        }
+
         restartButton.onClick.AddListener(StartRound);
 
         // Ergebnis und Button sollen vor den Zielen liegen
         resultText.transform.SetAsLastSibling();
         restartButton.transform.SetAsLastSibling();
+    }
+
+    // Erzeugt ein bildschirmfüllendes Image mit einer Verlaufs-Textur:
+    // Mitte durchsichtig, zum Rand hin immer stärker in vignetteColor.
+    private Image CreateVignette(Transform canvas)
+    {
+        const int size = 128;
+        Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        texture.wrapMode = TextureWrapMode.Clamp;
+
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                // Abstand zur Mitte: 0 in der Mitte, 1 am Rand, ~1.41 in den Ecken
+                float dx = (x + 0.5f) / size * 2f - 1f;
+                float dy = (y + 0.5f) / size * 2f - 1f;
+                float distance = Mathf.Sqrt(dx * dx + dy * dy);
+
+                float alpha = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.55f, 1.15f, distance));
+                texture.SetPixel(x, y, new Color(1f, 1f, 1f, alpha));
+            }
+        }
+        texture.Apply();
+
+        GameObject vignetteObject = new GameObject("PowerUpVignette", typeof(RectTransform), typeof(Image));
+        vignetteObject.transform.SetParent(canvas, false);
+
+        // Über den ganzen Canvas strecken
+        RectTransform rect = vignetteObject.GetComponent<RectTransform>();
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
+
+        Image image = vignetteObject.GetComponent<Image>();
+        image.sprite = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
+        image.color = vignetteColor;      // weiße Textur * Farbe = hellblaue Vignette
+        image.raycastTarget = false;      // Klicks gehen durch zu den Zielen
+
+        vignetteObject.SetActive(false);
+        return image;
     }
 
     private Text CreateText(string name, Transform parent, Font font, int size,

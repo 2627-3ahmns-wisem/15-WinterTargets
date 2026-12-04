@@ -2,10 +2,20 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
 
+// Art des Ziels: normale Ziele geben Punkte, das Power-up startet eine Spezialwirkung
+public enum TargetType
+{
+    Normal,
+    PowerUp
+}
+
 public class Target : MonoBehaviour, IPointerClickHandler
 {
     public GameManager gameManager;
     public int points;
+
+    [Tooltip("Normal = Punkte, PowerUp = startet die Power-up-Wirkung")]
+    public TargetType type = TargetType.Normal;
 
     [Tooltip("Geschwindigkeit in UI-Einheiten (Pixel) pro Sekunde")]
     public float speed = 150f;
@@ -43,7 +53,8 @@ public class Target : MonoBehaviour, IPointerClickHandler
         Vector2 position = rectTransform.anchoredPosition;
 
         // Time.deltaTime -> Bewegung ist unabhängig von der Bildrate
-        position += direction * speed * Time.deltaTime;
+        // SpeedMultiplier ist 1 normal und 1.5 während das Power-up aktiv ist
+        position += direction * speed * gameManager.SpeedMultiplier * Time.deltaTime;
 
         // Spielbereich = Größe des Canvas minus halbe Zielgröße
         float halfWidth = parentRect.rect.width / 2f - rectTransform.rect.width / 2f;
@@ -85,8 +96,17 @@ public class Target : MonoBehaviour, IPointerClickHandler
             return;
         }
 
-        // Treffer an den GameManager melden: Punkte + Sound + Trefferanimation
-        gameManager.TargetHit(transform.position, points);
+        if (type == TargetType.PowerUp)
+        {
+            // Power-up: Wirkung starten (inkl. Sound + Trefferanimation)
+            gameManager.PowerUpHit(transform.position);
+        }
+        else
+        {
+            // Treffer an den GameManager melden: Punkte + Sound + Trefferanimation
+            gameManager.TargetHit(transform.position, points);
+        }
+
         Destroy(gameObject);
     }
 }
